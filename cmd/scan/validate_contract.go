@@ -51,6 +51,15 @@ func getValidateContractCmd(scanInfo *cautils.ScanInfo) *cobra.Command {
 		Short: "Validate and select a repository scan contract without running a scan",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if commandFlagChanged(cmd, "output") {
+				scanInfo.Output = strings.TrimSpace(scanInfo.Output)
+				if scanInfo.Output == "" {
+					return errors.New("output file path cannot be empty")
+				}
+			} else if scanInfo.Output != "" {
+				scanInfo.Output = strings.TrimSpace(scanInfo.Output)
+			}
+
 			normalizedFormat, err := validateContractFormat(outputFormat)
 			if err != nil {
 				return err

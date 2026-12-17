@@ -113,6 +113,37 @@ func TestValidateContractCommandWritesOutputFile(t *testing.T) {
 	assert.Equal(t, "developer", selected.ContractName)
 }
 
+func TestValidateContractCommandValidatesAndTrimsOutputPath(t *testing.T) {
+	originalBuildNumber := versioncheck.BuildNumber
+	versioncheck.BuildNumber = "v4.1.0"
+	t.Cleanup(func() { versioncheck.BuildNumber = originalBuildNumber })
+
+	directory := t.TempDir()
+	contractPath := filepath.Join(directory, "kubescape.yaml")
+	require.NoError(t, os.WriteFile(contractPath, []byte(commandContract), 0o600))
+
+	for _, outputPath := range []string{"", " \t "} {
+		cmd := GetScanCommand(core.NewKubescape(context.Background()))
+		cmd.SetOut(io.Discard)
+		cmd.SetErr(io.Discard)
+		cmd.SetArgs([]string{"validate-contract", contractPath, "--format", "json", "--output", outputPath})
+		require.EqualError(t, cmd.Execute(), "output file path cannot be empty")
+	}
+
+	outputPath := filepath.Join(directory, "reports", "selected.json")
+	cmd := GetScanCommand(core.NewKubescape(context.Background()))
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"validate-contract", contractPath, "--format", "json", "--output", "  " + outputPath + "  "})
+	require.NoError(t, cmd.Execute())
+
+	contents, err := os.ReadFile(outputPath)
+	require.NoError(t, err)
+	var selected contractv1alpha1.SelectedContract
+	require.NoError(t, json.Unmarshal(contents, &selected))
+	assert.Equal(t, "developer", selected.ContractName)
+}
+
 func TestValidateContractCommandRejectsOutputOverwritingInput(t *testing.T) {
 	originalBuildNumber := versioncheck.BuildNumber
 	versioncheck.BuildNumber = "v4.1.0"
